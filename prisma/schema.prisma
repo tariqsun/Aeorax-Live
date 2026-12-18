@@ -79,6 +79,7 @@ model College {
   quotaLedgers               QuotaLedger[]
   auditLogs                  AuditLog[]
   dedicatedPools             NodePool[]
+  migrationJobs              MigrationJob[]
 
   @@index([slug])
   @@index([status])
@@ -212,6 +213,11 @@ model Recording {
   r2Key           String?
   r2Bucket        String?
   checksumSha256  String?
+  courseName      String?
+  originServer    String?
+  participants    Int             @default(0)
+  sourceServerId  String?
+  metadataJson    String?
   status          RecordingStatus @default(PROCESSING)
   playableUrl     String?
   publishedAt     DateTime?
@@ -271,4 +277,70 @@ model SystemSetting {
   isSecret    Boolean  @default(false)
   description String?
   updatedAt   DateTime @updatedAt
+}
+
+model MigrationSource {
+  id              String         @id @default(cuid())
+  name            String
+  bbbUrl          String
+  bbbSecret       String
+  status          String         @default("ACTIVE")
+  totalRecordings Int            @default(0)
+  lastCheckedAt   DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  jobs            MigrationJob[]
+
+  @@index([status])
+}
+
+model MigrationJob {
+  id               String          @id @default(cuid())
+  sourceId         String
+  collegeId        String
+  collegeSlug      String
+  originFilter     String?
+  status           String          @default("PENDING")
+  totalCount       Int             @default(0)
+  completedCount   Int             @default(0)
+  failedCount      Int             @default(0)
+  totalBytes       BigInt          @default(0)
+  transferredBytes BigInt          @default(0)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  source           MigrationSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  college          College         @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  items            MigrationItem[]
+
+  @@index([sourceId])
+  @@index([collegeId])
+  @@index([status])
+}
+
+model MigrationItem {
+  id              String       @id @default(cuid())
+  jobId           String
+  bbbRecordId     String
+  title           String
+  courseName      String?
+  originServer    String?
+  startTimeMs     BigInt       @default(0)
+  durationSeconds Int          @default(0)
+  participants    Int          @default(0)
+  playbackUrl     String
+  r2Key           String?
+  sizeBytes       BigInt       @default(0)
+  status          String       @default("PENDING")
+  errorMessage    String?
+  metadataJson    String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  job             MigrationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, bbbRecordId])
+  @@index([jobId])
+  @@index([status])
 }

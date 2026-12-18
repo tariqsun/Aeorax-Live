@@ -22,6 +22,11 @@ export async function POST(req: NextRequest) {
       r2Key,
       r2Bucket = "aeorax-live",
       checksumSha256,
+      publishedAt: rawPublishedAt,
+      courseName,
+      originServer,
+      participants = 0,
+      metadataJson,
       sharedSecret,
     } = body;
 
@@ -78,6 +83,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const publishedDate = rawPublishedAt ? new Date(rawPublishedAt) : new Date();
+
     // Upsert recording record
     const recording = await prisma.recording.upsert({
       where: { bbbRecordId },
@@ -91,8 +98,12 @@ export async function POST(req: NextRequest) {
         r2Key,
         r2Bucket,
         checksumSha256: checksumSha256 || null,
+        courseName: courseName || null,
+        originServer: originServer || null,
+        participants: Number(participants || 0),
+        metadataJson: metadataJson || null,
         status: "IMPORTED",
-        publishedAt: new Date(),
+        publishedAt: publishedDate,
         playableUrl: `https://${r2Bucket}.r2.cloudflarestorage.com/${r2Key}`,
       },
       update: {
@@ -101,7 +112,11 @@ export async function POST(req: NextRequest) {
         status: "IMPORTED",
         sizeBytes: BigInt(sizeBytes),
         durationSeconds: Number(durationSeconds),
-        publishedAt: new Date(),
+        courseName: courseName || undefined,
+        originServer: originServer || undefined,
+        participants: Number(participants || 0),
+        metadataJson: metadataJson || undefined,
+        publishedAt: publishedDate,
       },
     });
 

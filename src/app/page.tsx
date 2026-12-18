@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import MigrationCenter from "@/components/MigrationCenter";
 import {
   Server,
   Users,
@@ -158,7 +159,7 @@ export default function AeoraxDashboard() {
   const [bbbMoveSuccessMsg, setBbbMoveSuccessMsg] = useState<string | null>(null);
 
   // Tab navigation
-  const [adminTab, setAdminTab] = useState<"overview" | "nodes" | "testlab" | "colleges" | "moodle" | "recordings" | "advisor" | "branding">("overview");
+  const [adminTab, setAdminTab] = useState<"overview" | "nodes" | "testlab" | "colleges" | "moodle" | "recordings" | "migration" | "advisor" | "branding">("overview");
   const [clientTab, setClientTab] = useState<"rooms" | "teachers" | "recordings">("rooms");
   const [selectedMoodleCollegeSlug, setSelectedMoodleCollegeSlug] = useState<string>("oxford-intl");
   const [gatewayServerType, setGatewayServerType] = useState<string>("SCALELITE");
@@ -1955,29 +1956,29 @@ export default function AeoraxDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#07090e] text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 dark:bg-[#07090e] text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
       {/* Top Navigation Bar with View Switcher & User Profile */}
-      <header className="border-b border-slate-200/90 dark:border-slate-800/80 bg-white/85 dark:bg-[#0c101a]/85 backdrop-blur-md sticky top-0 z-50 px-6 py-3.5 flex items-center justify-between shadow-xs">
-        <div className="flex items-center space-x-4">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center font-black text-white text-xl shadow-lg shadow-blue-500/30 transform hover:scale-105 transition-transform duration-200">
+      <header className="border-b border-slate-200/90 dark:border-slate-800/80 bg-white/85 dark:bg-[#0c101a]/85 backdrop-blur-md sticky top-0 z-50 px-3 sm:px-6 py-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 shadow-xs w-full overflow-hidden">
+        <div className="flex items-center space-x-3 min-w-0">
+          <div className="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center font-black text-white text-lg shadow-lg shadow-blue-500/30 transform hover:scale-105 transition-transform duration-200">
             A
           </div>
-          <div>
-            <div className="flex items-center space-x-2">
-              <h1 className="font-extrabold text-xl text-slate-900 dark:text-white tracking-tight bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-300 bg-clip-text text-transparent">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-extrabold text-lg sm:text-xl whitespace-nowrap text-slate-900 dark:text-white tracking-tight bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-300 bg-clip-text text-transparent">
                 Aeorax Live
               </h1>
               {currentView === "SUPER_ADMIN" ? (
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-500/20 font-bold tracking-wide">
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-500/20 font-bold tracking-wide whitespace-nowrap shrink-0">
                   Super Admin View
                 </span>
               ) : (
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-500/10 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-500/20 font-bold tracking-wide">
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-500/10 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-500/20 font-bold tracking-wide whitespace-nowrap truncate max-w-[180px] sm:max-w-none">
                   Client Portal: {activeCollege?.name || "No Client Selected"}
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+            <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
               {currentView === "SUPER_ADMIN"
                 ? "Fleet Orchestration & Multi-Tenant BigBlueButton Management"
                 : activeCollege
@@ -1988,30 +1989,30 @@ export default function AeoraxDashboard() {
         </div>
 
         {/* Global Controls & PORTAL SWITCHER */}
-        <div className="flex items-center space-x-3 text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-sm w-full xl:w-auto justify-between xl:justify-end min-w-0">
           {/* View Switcher Toggle Button (Only for Super Admin) */}
           {currentUser.role === "SUPER_ADMIN" && (
-            <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800 shrink-0">
               <button
                 onClick={() => setCurrentView("SUPER_ADMIN")}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 ${
+                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all duration-200 ${
                   currentView === "SUPER_ADMIN"
                     ? "bg-blue-600 text-white shadow-sm"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
-                <ShieldCheck className="w-3.5 h-3.5" />
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                 <span>Super Admin</span>
               </button>
               <button
                 onClick={() => setCurrentView("CLIENT_PORTAL")}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 ${
+                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all duration-200 ${
                   currentView === "CLIENT_PORTAL"
                     ? "bg-purple-600 text-white shadow-sm"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
-                <GraduationCap className="w-3.5 h-3.5" />
+                <GraduationCap className="w-3.5 h-3.5 shrink-0" />
                 <span>Client Account</span>
               </button>
             </div>
@@ -2060,7 +2061,7 @@ export default function AeoraxDashboard() {
           {/* Logout Button */}
           <button
             onClick={handleLogout}
-            className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/40 bg-rose-50/80 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold transition flex items-center space-x-1.5 shadow-xs"
+            className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/40 bg-rose-50/80 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold whitespace-nowrap shrink-0 transition flex items-center space-x-1.5 shadow-xs"
             title="Sign Out of Aeorax Panel"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -2073,7 +2074,7 @@ export default function AeoraxDashboard() {
       {/* VIEW 1: CLIENT ACCOUNT / COLLEGE ADMIN PORTAL                             */}
       {/* ========================================================================= */}
       {currentView === "CLIENT_PORTAL" ? (
-        <main className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
+        <main className="flex-1 min-w-0 p-3 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
           {!activeCollege ? (
             <div className="glass-card p-12 text-center rounded-3xl max-w-xl mx-auto space-y-4">
               <div className="w-16 h-16 rounded-2xl bg-purple-100 dark:bg-purple-950 text-purple-600 flex items-center justify-center mx-auto shadow-md">
@@ -2249,7 +2250,7 @@ export default function AeoraxDashboard() {
               </div>
 
               {/* Client Navigation Tabs */}
-              <div className="flex space-x-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+              <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
                 {[
                   { id: "rooms", label: "Virtual Classrooms", icon: Video },
                   { id: "teachers", label: "Teachers & Staff", icon: Users },
@@ -2261,7 +2262,7 @@ export default function AeoraxDashboard() {
                     <button
                       key={tab.id}
                       onClick={() => setClientTab(tab.id as any)}
-                      className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 ${
+                      className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap shrink-0 transition-all duration-200 ${
                         isActive
                           ? "bg-purple-600 text-white shadow-md shadow-purple-500/20"
                           : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60"
@@ -2556,9 +2557,9 @@ export default function AeoraxDashboard() {
         /* ========================================================================= */
         /* VIEW 2: SUPER ADMIN MASTER PLATFORM VIEW                                   */
         /* ========================================================================= */
-        <main className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
+        <main className="flex-1 min-w-0 p-3 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
           {/* Super Admin Navigation Tabs */}
-          <div className="flex space-x-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
+          <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
             {[
               { id: "overview", label: "Overview", icon: Activity },
               { id: "nodes", label: "BBB Meeting Nodes", icon: Server },
@@ -2567,6 +2568,7 @@ export default function AeoraxDashboard() {
               { id: "branding", label: "Classroom Branding & Theme", icon: Palette },
               { id: "moodle", label: "Moodle & LMS Gateway", icon: Lock },
               { id: "recordings", label: "Recording & R2 Pipeline", icon: Video },
+              { id: "migration", label: "BBB Migration & R2 Analytics", icon: ArrowRightLeft },
               { id: "advisor", label: "Smart Capacity Advisor", icon: ShieldCheck },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -2575,20 +2577,21 @@ export default function AeoraxDashboard() {
                 <button
                   key={tab.id}
                   onClick={() => setAdminTab(tab.id as any)}
-                  className={`flex items-center space-x-2.5 px-4.5 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 transform ${
+                  className={`flex items-center space-x-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-all duration-200 ${
                     isActive
                       ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30 scale-102"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60"
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? "text-white" : "text-slate-500 dark:text-slate-400"}`} />
-                  <span>{tab.label}</span>
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-slate-500 dark:text-slate-400"}`} />
+                  <span className="whitespace-nowrap">{tab.label}</span>
                 </button>
               );
             })}
           </div>
 
           {/* TOP METRIC HIGHLIGHTS — CLICKABLE COLORFUL GLASS CARDS */}
+          {adminTab !== "migration" && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {/* Card 1: Active Colleges -> Switches to Colleges tab */}
             <div
@@ -2741,6 +2744,7 @@ export default function AeoraxDashboard() {
               </div>
             </div>
           </div>
+          )}
 
           {/* SUPER ADMIN TAB 1: OVERVIEW */}
           {adminTab === "overview" && (
@@ -5452,6 +5456,17 @@ export default function AeoraxDashboard() {
                 </>
               )}
             </div>
+          )}
+
+          {/* SUPER ADMIN TAB: MULTI-SERVER BBB MIGRATION & R2 ANALYTICS */}
+          {adminTab === "migration" && (
+            <MigrationCenter
+              colleges={colleges.map((c) => ({
+                id: c.id,
+                name: c.name,
+                slug: c.slug,
+              }))}
+            />
           )}
 
           {/* SUPER ADMIN TAB 5: RECORDING & R2 PIPELINE */}
