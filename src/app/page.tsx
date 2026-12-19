@@ -2601,157 +2601,151 @@ export default function AeoraxDashboard() {
             })}
           </div>
 
-          {/* TOP METRIC HIGHLIGHTS — CLICKABLE COLORFUL GLASS CARDS */}
+          {/* TOP METRIC HIGHLIGHTS — COMPACT CLICKABLE GLASS CARDS */}
           {adminTab !== "migration" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             {/* Card 1: Active Colleges -> Switches to Colleges tab */}
             <div
               onClick={() => setAdminTab("colleges")}
-              className={`glass-card glass-hover card-theme-blue p-5 rounded-2xl relative overflow-hidden group cursor-pointer transition-all duration-200 transform hover:scale-102 hover:shadow-lg active:scale-98 ${
+              className={`glass-card glass-hover card-theme-blue p-3.5 rounded-xl relative overflow-hidden group cursor-pointer transition-all duration-200 hover:shadow-md ${
                 adminTab === "colleges" ? "ring-2 ring-blue-500 shadow-md" : ""
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-blue-900 dark:text-blue-300 uppercase tracking-wider">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-blue-900 dark:text-blue-300 uppercase tracking-wider truncate">
                   Active Colleges
                 </span>
-                <div className="flex items-center space-x-1.5">
-                  <ArrowUpRight className="w-3.5 h-3.5 text-blue-600 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-                  <div className="p-2 rounded-xl bg-blue-600 text-white shadow-md shadow-blue-500/30">
-                    <GraduationCap className="w-4 h-4" />
-                  </div>
+                <div className="p-1.5 rounded-lg bg-blue-600 text-white shadow-sm shrink-0">
+                  <GraduationCap className="w-3.5 h-3.5" />
                 </div>
               </div>
-              <div className="text-3xl font-black mt-3 text-slate-900 dark:text-white tracking-tight">
-                {colleges.length}
+              <div className="flex items-baseline justify-between mt-2">
+                <span className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                  {colleges.length}
+                </span>
+                <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 truncate">
+                  100% Isolated
+                </span>
               </div>
-              <div className="flex items-center space-x-1.5 text-xs font-bold text-blue-700 dark:text-blue-400 mt-2">
-                <CheckCircle className="w-3.5 h-3.5" />
-                <span>100% Tenant Isolation</span>
-              </div>
-              <div className="text-[11px] font-bold text-blue-600 dark:text-blue-400 mt-2.5 flex items-center space-x-1">
-                <span>Manage Tenants & Quotas</span>
-                <ChevronRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
+              <div className="text-[10px] font-bold text-blue-600 dark:text-blue-400 mt-1.5 flex items-center space-x-1">
+                <span>Manage Tenants</span>
+                <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
               </div>
             </div>
 
             {/* Card 2: BBB Nodes Fleet -> Switches to Nodes tab */}
             <div
               onClick={() => setAdminTab("nodes")}
-              className={`glass-card glass-hover card-theme-purple p-5 rounded-2xl relative overflow-hidden group cursor-pointer transition-all duration-200 transform hover:scale-102 hover:shadow-lg active:scale-98 ${
+              className={`glass-card glass-hover card-theme-purple p-3.5 rounded-xl relative overflow-hidden group cursor-pointer transition-all duration-200 hover:shadow-md ${
                 adminTab === "nodes" ? "ring-2 ring-purple-500 shadow-md" : ""
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-purple-900 dark:text-purple-300 uppercase tracking-wider">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-purple-900 dark:text-purple-300 uppercase tracking-wider truncate">
                   BBB Nodes Fleet
                 </span>
-                <div className="flex items-center space-x-1.5">
-                  <ArrowUpRight className="w-3.5 h-3.5 text-purple-600 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-                  <div className="p-2 rounded-xl bg-purple-600 text-white shadow-md shadow-purple-500/30">
-                    <Server className="w-4 h-4" />
-                  </div>
+                <div className="p-1.5 rounded-lg bg-purple-600 text-white shadow-sm shrink-0">
+                  <Server className="w-3.5 h-3.5" />
                 </div>
               </div>
-              <div className="text-3xl font-black mt-3 text-slate-900 dark:text-white tracking-tight">
-                {nodes.length}
+              <div className="flex items-baseline justify-between mt-2">
+                <span className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                  {nodes.length}
+                </span>
+                <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 truncate">
+                  {nodes.filter((n) => n.status === "READY").length} Ready • {nodes.filter((n) => n.status === "DRAIN").length} Drain
+                </span>
               </div>
-              <div className="text-xs font-bold text-purple-700 dark:text-purple-400 mt-2">
-                {nodes.filter((n) => n.status === "READY").length} Ready • {nodes.filter((n) => n.status === "DRAIN").length} Draining
-              </div>
-              <div className="text-[11px] font-bold text-purple-600 dark:text-purple-400 mt-2.5 flex items-center space-x-1">
-                <span>Manage Node Servers</span>
-                <ChevronRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
+              <div className="text-[10px] font-bold text-purple-600 dark:text-purple-400 mt-1.5 flex items-center space-x-1">
+                <span>Manage Nodes</span>
+                <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
               </div>
             </div>
 
             {/* Card 3: Active Classrooms -> Switches to Overview */}
             <div
               onClick={() => setAdminTab("overview")}
-              className={`glass-card glass-hover card-theme-amber p-5 rounded-2xl relative overflow-hidden group cursor-pointer transition-all duration-200 transform hover:scale-102 hover:shadow-lg active:scale-98 ${
+              className={`glass-card glass-hover card-theme-amber p-3.5 rounded-xl relative overflow-hidden group cursor-pointer transition-all duration-200 hover:shadow-md ${
                 adminTab === "overview" ? "ring-2 ring-amber-500 shadow-md" : ""
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider">
-                  Active Classrooms
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider truncate">
+                  Classrooms
                 </span>
-                <div className="flex items-center space-x-1.5">
-                  <ArrowUpRight className="w-3.5 h-3.5 text-amber-600 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-                  <div className="p-2 rounded-xl bg-amber-600 text-white shadow-md shadow-amber-500/30">
-                    <Video className="w-4 h-4" />
-                  </div>
+                <div className="p-1.5 rounded-lg bg-amber-600 text-white shadow-sm shrink-0">
+                  <Video className="w-3.5 h-3.5" />
                 </div>
               </div>
-              <div className="text-3xl font-black mt-3 text-slate-900 dark:text-white tracking-tight">
-                {totalRooms}
+              <div className="flex items-baseline justify-between mt-2">
+                <span className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                  {totalRooms}
+                </span>
+                <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 truncate">
+                  Load Balanced
+                </span>
               </div>
-              <div className="text-xs font-bold text-amber-700 dark:text-amber-400 mt-2">
-                Distributed via Load Balancer
-              </div>
-              <div className="text-[11px] font-bold text-amber-700 dark:text-amber-400 mt-2.5 flex items-center space-x-1">
-                <span>Inspect Fleet Activity</span>
-                <ChevronRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
+              <div className="text-[10px] font-bold text-amber-700 dark:text-amber-400 mt-1.5 flex items-center space-x-1">
+                <span>Inspect Activity</span>
+                <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
               </div>
             </div>
 
             {/* Card 4: Live Students & Cams -> Switches to Advisor tab */}
             <div
               onClick={() => setAdminTab("advisor")}
-              className={`glass-card glass-hover card-theme-emerald p-5 rounded-2xl relative overflow-hidden group cursor-pointer transition-all duration-200 transform hover:scale-102 hover:shadow-lg active:scale-98 ${
+              className={`glass-card glass-hover card-theme-emerald p-3.5 rounded-xl relative overflow-hidden group cursor-pointer transition-all duration-200 hover:shadow-md ${
                 adminTab === "advisor" ? "ring-2 ring-emerald-500 shadow-md" : ""
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider">
-                  Live Students & Cams
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider truncate">
+                  Live Students
                 </span>
-                <div className="flex items-center space-x-1.5">
-                  <ArrowUpRight className="w-3.5 h-3.5 text-emerald-600 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-                  <div className="p-2 rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-500/30">
-                    <Users className="w-4 h-4" />
-                  </div>
+                <div className="p-1.5 rounded-lg bg-emerald-600 text-white shadow-sm shrink-0">
+                  <Users className="w-3.5 h-3.5" />
                 </div>
               </div>
-              <div className="text-3xl font-black mt-3 text-slate-900 dark:text-white tracking-tight">
-                {totalStudents}
+              <div className="flex items-baseline justify-between mt-2">
+                <span className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                  {totalStudents}
+                </span>
+                <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 truncate">
+                  {totalCams} cams
+                </span>
               </div>
-              <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-2">
-                {totalCams} active video feeds
-              </div>
-              <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-2.5 flex items-center space-x-1">
+              <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-1.5 flex items-center space-x-1">
                 <span>Capacity Telemetry</span>
-                <ChevronRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
+                <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
               </div>
             </div>
 
             {/* Card 5: Fleet RAM & Disk -> Switches to Nodes tab */}
             <div
               onClick={() => setAdminTab("nodes")}
-              className={`glass-card glass-hover card-theme-rose p-5 rounded-2xl relative overflow-hidden group cursor-pointer transition-all duration-200 transform hover:scale-102 hover:shadow-lg active:scale-98 ${
+              className={`col-span-2 md:col-span-1 glass-card glass-hover card-theme-rose p-3.5 rounded-xl relative overflow-hidden group cursor-pointer transition-all duration-200 hover:shadow-md ${
                 adminTab === "nodes" ? "ring-2 ring-rose-500 shadow-md" : ""
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-rose-900 dark:text-rose-300 uppercase tracking-wider">
-                  Fleet RAM & Disk
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-rose-900 dark:text-rose-300 uppercase tracking-wider truncate">
+                  RAM & Disk
                 </span>
-                <div className="flex items-center space-x-1.5">
-                  <ArrowUpRight className="w-3.5 h-3.5 text-rose-600 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-                  <div className="p-2 rounded-xl bg-rose-600 text-white shadow-md shadow-rose-500/30">
-                    <HardDrive className="w-4 h-4" />
-                  </div>
+                <div className="p-1.5 rounded-lg bg-rose-600 text-white shadow-sm shrink-0">
+                  <HardDrive className="w-3.5 h-3.5" />
                 </div>
               </div>
-              <div className="text-2xl font-black mt-3 text-slate-900 dark:text-white tracking-tight">
-                {totalRamUsed.toFixed(1)} <span className="text-sm font-bold text-slate-500">/ {totalRamTotal} GB</span>
+              <div className="flex items-baseline justify-between mt-2 gap-1">
+                <span className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+                  {totalRamUsed.toFixed(1)}<span className="text-xs font-bold text-slate-500">/{totalRamTotal}G</span>
+                </span>
+                <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 truncate">
+                  {totalDiskUsed.toFixed(0)}/{totalDiskTotal}G NVMe
+                </span>
               </div>
-              <div className="text-xs font-bold text-rose-700 dark:text-rose-400 mt-2">
-                Disk: {totalDiskUsed.toFixed(0)} / {totalDiskTotal} GB NVMe
-              </div>
-              <div className="text-[11px] font-bold text-rose-600 dark:text-rose-400 mt-2.5 flex items-center space-x-1">
-                <span>View Server Hardware</span>
-                <ChevronRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
+              <div className="text-[10px] font-bold text-rose-600 dark:text-rose-400 mt-1.5 flex items-center space-x-1">
+                <span>Server Hardware</span>
+                <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
               </div>
             </div>
           </div>
