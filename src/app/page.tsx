@@ -5175,10 +5175,13 @@ export default function AeoraxDashboard() {
                   const matchedNode = nodes.find((n) => n.fqdn === gatewayServerType || n.id === gatewayServerType);
                   if (matchedNode) {
                     activeGatewayUrl = `https://${matchedNode.fqdn}/bigbluebutton/api`;
-                    activeGatewaySecret = (matchedNode as any).sharedSecret ||
-                      (matchedNode.fqdn.includes("node2")
-                        ? "rxHrPQPEvbFtovVJqnQaCyGsLcyzAtMku9XBqmtIY"
-                        : "JrenQwLngjSY7ApXWzpQvyFz36Z4oaSO7G4eJcKY");
+                    const rawSecret = (matchedNode as any).sharedSecret;
+                    activeGatewaySecret =
+                      rawSecret && rawSecret !== "aeorax_scalelite_master_secret_2026"
+                        ? rawSecret
+                        : matchedNode.fqdn.includes("node2")
+                          ? "rxHrPQPEvbFtovVJqnQaCyGsLcyzAtMku9XBqmtIY"
+                          : "JrenQwLngjSY7ApXWzpQvyFz36Z4oaSO7G4eJcKY";
                     activeGatewayName = `${matchedNode.name} (${matchedNode.fqdn})`;
                   }
                 }
