@@ -1958,115 +1958,126 @@ export default function AeoraxDashboard() {
   return (
     <div className="min-h-screen overflow-x-hidden bg-slate-50 dark:bg-[#07090e] text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
       {/* Top Navigation Bar with View Switcher & User Profile */}
-      <header className="border-b border-slate-200/90 dark:border-slate-800/80 bg-white/85 dark:bg-[#0c101a]/85 backdrop-blur-md sticky top-0 z-50 px-3 sm:px-6 py-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 shadow-xs w-full overflow-hidden">
-        <div className="flex items-center space-x-3 min-w-0">
-          <div className="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center font-black text-white text-lg shadow-lg shadow-blue-500/30 transform hover:scale-105 transition-transform duration-200">
-            A
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-extrabold text-lg sm:text-xl whitespace-nowrap text-slate-900 dark:text-white tracking-tight bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-300 bg-clip-text text-transparent">
-                Aeorax Live
-              </h1>
-              {currentView === "SUPER_ADMIN" ? (
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-500/20 font-bold tracking-wide whitespace-nowrap shrink-0">
-                  Super Admin View
-                </span>
-              ) : (
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-500/10 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-500/20 font-bold tracking-wide whitespace-nowrap truncate max-w-[180px] sm:max-w-none">
-                  Client Portal: {activeCollege?.name || "No Client Selected"}
-                </span>
-              )}
-            </div>
-            <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
-              {currentView === "SUPER_ADMIN"
-                ? "Fleet Orchestration & Multi-Tenant BigBlueButton Management"
-                : activeCollege
-                ? `Dedicated Tenant Portal • Plan: ${activeCollege.plan}`
-                : "Dedicated Tenant Portal"}
-            </p>
-          </div>
-        </div>
-
-        {/* Global Controls & PORTAL SWITCHER */}
-        <div className="flex flex-wrap items-center gap-2 text-sm w-full xl:w-auto justify-between xl:justify-end min-w-0">
-          {/* View Switcher Toggle Button (Only for Super Admin) */}
-          {currentUser.role === "SUPER_ADMIN" && (
-            <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800 shrink-0">
-              <button
-                onClick={() => setCurrentView("SUPER_ADMIN")}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all duration-200 ${
-                  currentView === "SUPER_ADMIN"
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Super Admin</span>
-              </button>
-              <button
-                onClick={() => setCurrentView("CLIENT_PORTAL")}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all duration-200 ${
-                  currentView === "CLIENT_PORTAL"
-                    ? "bg-purple-600 text-white shadow-sm"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                <GraduationCap className="w-3.5 h-3.5 shrink-0" />
-                <span>Client Account</span>
-              </button>
-            </div>
-          )}
-
-          {/* College Selector (When in Client Portal and Super Admin) */}
-          {currentView === "CLIENT_PORTAL" && currentUser.role === "SUPER_ADMIN" && (
-            <select
-              value={selectedCollegeSlug}
-              onChange={(e) => setSelectedCollegeSlug(e.target.value)}
-              className="text-xs font-bold px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
-            >
-              {colleges.map((c) => (
-                <option key={c.slug} value={c.slug}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {/* User Profile Pill */}
-          <div className="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
-            <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-[11px] shadow-xs">
-              {currentUser.name.charAt(0).toUpperCase()}
-            </div>
-            <div className="hidden sm:block text-left">
-              <div className="font-bold text-slate-900 dark:text-white leading-tight truncate max-w-[130px]">
-                {currentUser.name}
+      <header className="border-b border-slate-200/90 dark:border-slate-800/80 bg-white/90 dark:bg-[#0c101a]/90 backdrop-blur-md sticky top-0 z-50 px-4 sm:px-6 py-2.5 shadow-xs w-full overflow-hidden">
+        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+          {/* Left: Brand Identity */}
+          <div className="flex items-center justify-between lg:justify-start gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center font-black text-white text-base shadow-md shadow-blue-500/25">
+                A
               </div>
-              <div className="text-[10px] text-slate-500 font-medium">
-                {currentUser.role === "SUPER_ADMIN" ? "Super Admin" : (currentUser.collegeName || "Institution Admin")}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="font-extrabold text-base sm:text-lg whitespace-nowrap tracking-tight bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-300 bg-clip-text text-transparent">
+                    Aeorax Live
+                  </h1>
+                  {currentView === "CLIENT_PORTAL" && activeCollege && (
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-500/15 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-500/25 font-bold whitespace-nowrap truncate max-w-[160px]">
+                      {activeCollege.name}
+                    </span>
+                  )}
+                </div>
+                <p className="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
+                  {currentView === "SUPER_ADMIN"
+                    ? "Enterprise Virtual Classroom Control Plane"
+                    : activeCollege
+                      ? `Tenant Portal • ${activeCollege.plan}`
+                      : "Dedicated Tenant Portal"}
+                </p>
               </div>
             </div>
+
+            {/* Mobile-only compact theme + logout */}
+            <div className="flex lg:hidden items-center gap-1.5 shrink-0">
+              <button
+                onClick={toggleTheme}
+                aria-label="Toggle Theme"
+                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+              >
+                {theme === "light" ? <Moon className="w-4 h-4 text-indigo-600" /> : <Sun className="w-4 h-4 text-amber-400" />}
+              </button>
+              <button
+                onClick={handleLogout}
+                className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/40 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-300"
+                title="Sign Out"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          {/* Theme Switcher */}
-          <button
-            onClick={toggleTheme}
-            aria-label="Toggle Theme"
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all duration-200 shadow-xs hover:shadow-md transform hover:scale-105"
-            title={theme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
-          >
-            {theme === "light" ? <Moon className="w-4 h-4 text-indigo-600" /> : <Sun className="w-4 h-4 text-amber-400" />}
-          </button>
+          {/* Right: Portal Switcher + User + Actions */}
+          <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5 text-sm min-w-0">
+            {currentUser.role === "SUPER_ADMIN" && (
+              <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 shrink-0">
+                <button
+                  onClick={() => setCurrentView("SUPER_ADMIN")}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition ${
+                    currentView === "SUPER_ADMIN"
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Super Admin</span>
+                </button>
+                <button
+                  onClick={() => setCurrentView("CLIENT_PORTAL")}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition ${
+                    currentView === "CLIENT_PORTAL"
+                      ? "bg-purple-600 text-white shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                  <span>Client Account</span>
+                </button>
+              </div>
+            )}
 
-          {/* Logout Button */}
-          <button
-            onClick={handleLogout}
-            className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/40 bg-rose-50/80 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold whitespace-nowrap shrink-0 transition flex items-center space-x-1.5 shadow-xs"
-            title="Sign Out of Aeorax Panel"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Sign Out</span>
-          </button>
+            {currentView === "CLIENT_PORTAL" && currentUser.role === "SUPER_ADMIN" && (
+              <select
+                value={selectedCollegeSlug}
+                onChange={(e) => setSelectedCollegeSlug(e.target.value)}
+                className="text-xs font-bold px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+              >
+                {colleges.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-100/80 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs">
+                <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-[11px]">
+                  {currentUser.name.charAt(0).toUpperCase()}
+                </div>
+                <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[140px]">
+                  {currentUser.name}
+                </span>
+              </div>
+
+              <button
+                onClick={toggleTheme}
+                aria-label="Toggle Theme"
+                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition shadow-xs"
+                title={theme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
+              >
+                {theme === "light" ? <Moon className="w-4 h-4 text-indigo-600" /> : <Sun className="w-4 h-4 text-amber-400" />}
+              </button>
+
+              <button
+                onClick={handleLogout}
+                className="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/40 bg-rose-50/80 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 shadow-xs"
+                title="Sign Out of Aeorax Panel"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 
