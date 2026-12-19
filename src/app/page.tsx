@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import MigrationCenter from "@/components/MigrationCenter";
+import DefaultPresentationCard from "@/components/DefaultPresentationCard";
 import {
   Server,
   Users,
@@ -5978,6 +5979,7 @@ export default function AeoraxDashboard() {
               </div>
 
               {/* Toast Notification */}
+              <DefaultPresentationCard />
               {brandingSaveToast && (
                 <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center space-x-2.5 shadow-sm animate-fadeIn">
                   <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />

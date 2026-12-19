@@ -172,9 +172,27 @@ export async function POST(req: NextRequest) {
       let returncode = "UNKNOWN";
 
       try {
+        let presentationXml: string | null = null;
+        try {
+          const defPdf = await prisma.systemSetting.findUnique({
+            where: { key: "DEFAULT_PRESENTATION_R2_KEY" },
+          });
+          if (defPdf?.value) {
+            const { createPresignedDownloadUrl } = await import("@/lib/r2");
+            const { url } = await createPresignedDownloadUrl(defPdf.value, 600);
+            const escapedUrl = url.replace(/&/g, "&amp;");
+            presentationXml = `<?xml version="1.0" encoding="UTF-8"?><modules><module name="presentation"><document url="${escapedUrl}" filename="default.pdf" /></module></modules>`;
+          }
+        } catch {
+          presentationXml = null;
+        }
+
         const res = await fetch(createUrl, {
-          method: "GET",
-          headers: { Accept: "application/xml" },
+          method: presentationXml ? "POST" : "GET",
+          headers: presentationXml
+            ? { Accept: "application/xml", "Content-Type": "application/xml" }
+            : { Accept: "application/xml" },
+          body: presentationXml || undefined,
           cache: "no-store",
         });
         rawXml = await res.text();
