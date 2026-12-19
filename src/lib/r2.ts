@@ -161,7 +161,8 @@ export async function createPresignedUploadUrl(
  */
 export async function createPresignedDownloadUrl(
   key: string,
-  expiresInSeconds = 3600
+  expiresInSeconds = 3600,
+  downloadFilename?: string
 ): Promise<{ url: string; key: string }> {
   const config = getR2Config();
   const client = getR2Client();
@@ -169,6 +170,11 @@ export async function createPresignedDownloadUrl(
   const command = new GetObjectCommand({
     Bucket: config.bucketName,
     Key: key,
+    ...(downloadFilename
+      ? {
+          ResponseContentDisposition: `attachment; filename="${downloadFilename.replace(/[^a-zA-Z0-9._-]/g, "_")}"`,
+        }
+      : {}),
   });
 
   const url = await getSignedUrl(client, command, { expiresIn: expiresInSeconds });

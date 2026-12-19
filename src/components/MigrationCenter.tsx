@@ -121,6 +121,7 @@ interface ArchivedRecording {
   expiresAt: string | null;
   college: { id: string; name: string; slug: string; recordingRetentionDays: number };
   streamUrl: string | null;
+  downloadUrl?: string | null;
 }
 
 function formatBytes(bytes: number): string {
@@ -1356,10 +1357,8 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
                                 <Play className="w-3.5 h-3.5" />
                               </button>
                               <a
-                                href={rec.streamUrl}
+                                href={rec.downloadUrl || rec.streamUrl}
                                 download={`${rec.bbbRecordId}.mp4`}
-                                target="_blank"
-                                rel="noopener noreferrer"
                                 className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100"
                                 title="Download MP4"
                               >
@@ -1469,10 +1468,8 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
                       <div className="flex items-center gap-1 shrink-0">
                         {rec.streamUrl && (
                           <a
-                            href={rec.streamUrl}
+                            href={rec.downloadUrl || rec.streamUrl}
                             download={`${rec.bbbRecordId}.mp4`}
-                            target="_blank"
-                            rel="noopener noreferrer"
                             className="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
                             title="Download MP4"
                           >

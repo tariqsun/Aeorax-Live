@@ -72,11 +72,19 @@ export async function GET(req: NextRequest) {
     const recordings = await Promise.all(
       rows.map(async (r) => {
         let streamUrl: string | null = null;
+        let downloadUrl: string | null = null;
         if (r.r2Key) {
           try {
-            streamUrl = (await createPresignedDownloadUrl(r.r2Key, 3600)).url;
+            const safeName = `${(r.title || r.bbbRecordId).slice(0, 60)}.mp4`;
+            const [streamRes, downloadRes] = await Promise.all([
+              createPresignedDownloadUrl(r.r2Key, 3600),
+              createPresignedDownloadUrl(r.r2Key, 3600, safeName),
+            ]);
+            streamUrl = streamRes.url;
+            downloadUrl = downloadRes.url;
           } catch {
             streamUrl = null;
+            downloadUrl = null;
           }
         }
         return {
@@ -93,6 +101,7 @@ export async function GET(req: NextRequest) {
           expiresAt: r.expiresAt,
           college: r.college,
           streamUrl,
+          downloadUrl,
         };
       })
     );
