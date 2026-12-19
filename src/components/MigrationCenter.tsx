@@ -1,11 +1,15 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Calendar,
   CloudUpload,
   Database,
+  Download,
   HardDrive,
+  LayoutGrid,
   Link2,
+  List,
   Pause,
   Play,
   Plus,
@@ -152,6 +156,30 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
   const [archivedRecordings, setArchivedRecordings] = useState<ArchivedRecording[]>([]);
   const [libraryCollegeFilter, setLibraryCollegeFilter] = useState<string>("ALL");
   const [librarySearch, setLibrarySearch] = useState<string>("");
+  const [libraryDateFrom, setLibraryDateFrom] = useState<string>("");
+  const [libraryDateTo, setLibraryDateTo] = useState<string>("");
+  const [librarySizeFilter, setLibrarySizeFilter] = useState<string>("ALL");
+  const [librarySort, setLibrarySort] = useState<string>("newest");
+  const [libraryPage, setLibraryPage] = useState<number>(1);
+  const [libraryPerPage, setLibraryPerPage] = useState<number>(12);
+  const [libraryViewMode, setLibraryViewMode] = useState<"grid" | "list">("grid");
+  const [libraryColumns, setLibraryColumns] = useState<2 | 3 | 4 | 5>(3);
+  const dateFromRef = useRef<HTMLInputElement>(null);
+  const dateToRef = useRef<HTMLInputElement>(null);
+  const openDatePicker = (ref: React.RefObject<HTMLInputElement>) => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    if (typeof el.showPicker === "function") {
+      try {
+        el.showPicker();
+      } catch {
+        // ignore if browser blocks programmatic showPicker
+      }
+    }
+  };
+  const [libraryTotalCount, setLibraryTotalCount] = useState<number>(0);
+  const [libraryTotalPages, setLibraryTotalPages] = useState<number>(1);
   const [selectedArchiveIds, setSelectedArchiveIds] = useState<Set<string>>(new Set());
   const [isDeletingArchive, setIsDeletingArchive] = useState(false);
   const [playingRecording, setPlayingRecording] = useState<ArchivedRecording | null>(null);
@@ -191,18 +219,36 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
 
   const loadArchivedRecordings = useCallback(async () => {
     try {
-      const params = new URLSearchParams({ limit: "36" });
+      const params = new URLSearchParams({
+        page: String(libraryPage),
+        limit: String(libraryPerPage),
+        sort: librarySort,
+        sizeFilter: librarySizeFilter,
+      });
       if (libraryCollegeFilter !== "ALL") params.set("collegeId", libraryCollegeFilter);
       if (librarySearch.trim()) params.set("search", librarySearch.trim());
+      if (libraryDateFrom) params.set("dateFrom", libraryDateFrom);
+      if (libraryDateTo) params.set("dateTo", libraryDateTo);
       const res = await fetch(`/api/recordings?${params.toString()}`, { cache: "no-store" });
       const data = await res.json();
       if (data.success) {
         setArchivedRecordings(data.recordings || []);
+        setLibraryTotalCount(data.totalCount ?? (data.recordings?.length || 0));
+        setLibraryTotalPages(data.totalPages ?? 1);
       }
     } catch {
       // ignore transient error
     }
-  }, [libraryCollegeFilter, librarySearch]);
+  }, [
+    libraryCollegeFilter,
+    librarySearch,
+    libraryDateFrom,
+    libraryDateTo,
+    librarySizeFilter,
+    librarySort,
+    libraryPage,
+    libraryPerPage,
+  ]);
 
   useEffect(() => {
     loadSources();
@@ -955,14 +1001,98 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
               <span className="p-1.5 rounded-lg bg-gradient-to-tr from-blue-600 to-purple-600 text-white shadow-xs">
                 <Play className="w-4 h-4" />
               </span>
-              R2 Recordings Library & Thumbnails ({archivedRecordings.length})
+              R2 Recordings Library & Thumbnails ({libraryTotalCount})
             </h3>
             <p className="text-xs text-slate-500">
-              Preview video thumbnails, play recordings from R2, or delete unwanted videos to free storage.
+              Preview video thumbnails, filter by date/size/course, or delete unwanted videos to free R2 storage.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Grid / List View Switcher */}
+            <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 p-0.5">
+              <button
+                type="button"
+                onClick={() => setLibraryViewMode("grid")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                  libraryViewMode === "grid"
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+                title="Thumbnails Grid View"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Grid</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLibraryViewMode("list")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                  libraryViewMode === "list"
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+                title="Compact List View"
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>List</span>
+              </button>
+            </div>
+
+            {libraryViewMode === "grid" && (
+              <select
+                value={libraryColumns}
+                onChange={(e) => setLibraryColumns(Number(e.target.value) as 2 | 3 | 4 | 5)}
+                className="rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-purple-950/40 px-2.5 py-1.5 text-xs font-bold text-purple-700 dark:text-purple-300"
+                title="Thumbnails per row"
+              >
+                <option value={2}>2 / row</option>
+                <option value={3}>3 / row</option>
+                <option value={4}>4 / row</option>
+                <option value={5}>5 / row</option>
+              </select>
+            )}
+
+            <select
+              value={libraryPerPage}
+              onChange={(e) => {
+                setLibraryPerPage(Number(e.target.value));
+                setLibraryPage(1);
+              }}
+              className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 px-2.5 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300"
+              title="Thumbnails per page"
+            >
+              <option value={6}>6 / page</option>
+              <option value={12}>12 / page</option>
+              <option value={24}>24 / page</option>
+              <option value={48}>48 / page</option>
+              <option value={96}>96 / page</option>
+            </select>
+            {archivedRecordings.length > 0 && (
+              <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
+                <input
+                  type="checkbox"
+                  checked={
+                    archivedRecordings.length > 0 &&
+                    archivedRecordings.every((r) => selectedArchiveIds.has(r.id))
+                  }
+                  onChange={() => {
+                    const allSelected = archivedRecordings.every((r) =>
+                      selectedArchiveIds.has(r.id)
+                    );
+                    const next = new Set(selectedArchiveIds);
+                    if (allSelected) {
+                      archivedRecordings.forEach((r) => next.delete(r.id));
+                    } else {
+                      archivedRecordings.forEach((r) => next.add(r.id));
+                    }
+                    setSelectedArchiveIds(next);
+                  }}
+                  className="rounded accent-rose-600 cursor-pointer"
+                />
+                <span>Select All</span>
+              </label>
+            )}
             <button
               onClick={handlePruneExpired}
               disabled={isDeletingArchive}
@@ -982,36 +1112,290 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <select
-            value={libraryCollegeFilter}
-            onChange={(e) => setLibraryCollegeFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 px-3 py-2 text-xs"
-          >
-            <option value="ALL">All Colleges</option>
-            {colleges.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <select
+              value={libraryCollegeFilter}
+              onChange={(e) => {
+                setLibraryCollegeFilter(e.target.value);
+                setLibraryPage(1);
+              }}
+              className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 px-3 py-2 text-xs font-medium focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+            >
+              <option value="ALL">All Colleges</option>
+              {colleges.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
 
-          <div className="relative md:col-span-2">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              placeholder="Search R2 recordings by title or course..."
-              value={librarySearch}
-              onChange={(e) => setLibrarySearch(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 pl-8 pr-3 py-2 text-xs"
-            />
+            <select
+              value={librarySizeFilter}
+              onChange={(e) => {
+                setLibrarySizeFilter(e.target.value);
+                setLibraryPage(1);
+              }}
+              className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 px-3 py-2 text-xs font-medium focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+            >
+              <option value="ALL">All Sizes</option>
+              <option value="UNDER_50">&lt; 50 MB</option>
+              <option value="OVER_50">&ge; 50 MB</option>
+              <option value="OVER_150">&ge; 150 MB</option>
+            </select>
+
+            <select
+              value={librarySort}
+              onChange={(e) => {
+                setLibrarySort(e.target.value);
+                setLibraryPage(1);
+              }}
+              className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 px-3 py-2 text-xs font-medium focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+            >
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+              <option value="largest">Largest Size</option>
+              <option value="smallest">Smallest Size</option>
+              <option value="longest">Longest Duration</option>
+            </select>
+
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                placeholder="Search title / course..."
+                value={librarySearch}
+                onChange={(e) => {
+                  setLibrarySearch(e.target.value);
+                  setLibraryPage(1);
+                }}
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 pl-8 pr-3 py-2 text-xs focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Polished Date Range Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-indigo-100 dark:border-indigo-900/40 bg-indigo-50/40 dark:bg-indigo-950/20 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300">Date Range:</span>
+              <div
+                onClick={() => openDatePicker(dateFromRef)}
+                className="cursor-pointer flex items-center gap-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 px-2.5 py-1 hover:border-indigo-400 transition"
+              >
+                <Calendar className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                <span className="text-[10px] font-semibold text-slate-400 uppercase">From</span>
+                <input
+                  ref={dateFromRef}
+                  type="date"
+                  value={libraryDateFrom}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openDatePicker(dateFromRef);
+                  }}
+                  onChange={(e) => {
+                    setLibraryDateFrom(e.target.value);
+                    setLibraryPage(1);
+                  }}
+                  className="cursor-pointer bg-transparent text-xs font-medium text-slate-700 dark:text-slate-200 outline-none"
+                />
+              </div>
+              <span className="text-xs text-slate-400">→</span>
+              <div
+                onClick={() => openDatePicker(dateToRef)}
+                className="cursor-pointer flex items-center gap-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 px-2.5 py-1 hover:border-indigo-400 transition"
+              >
+                <Calendar className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                <span className="text-[10px] font-semibold text-slate-400 uppercase">To</span>
+                <input
+                  ref={dateToRef}
+                  type="date"
+                  value={libraryDateTo}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openDatePicker(dateToRef);
+                  }}
+                  onChange={(e) => {
+                    setLibraryDateTo(e.target.value);
+                    setLibraryPage(1);
+                  }}
+                  className="cursor-pointer bg-transparent text-xs font-medium text-slate-700 dark:text-slate-200 outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { label: "Today", days: 0 },
+                { label: "Last 7 Days", days: 7 },
+                { label: "Last 30 Days", days: 30 },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    const end = new Date();
+                    const start = new Date();
+                    start.setDate(end.getDate() - preset.days);
+                    setLibraryDateFrom(start.toISOString().slice(0, 10));
+                    setLibraryDateTo(end.toISOString().slice(0, 10));
+                    setLibraryPage(1);
+                  }}
+                  className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/40"
+                >
+                  {preset.label}
+                </button>
+              ))}
+              {(libraryDateFrom || libraryDateTo) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLibraryDateFrom("");
+                    setLibraryDateTo("");
+                    setLibraryPage(1);
+                  }}
+                  className="rounded-lg bg-slate-200 dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-300"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
         {archivedRecordings.length === 0 ? (
           <p className="text-xs text-slate-500">No archived R2 recordings found for this filter.</p>
+        ) : libraryViewMode === "list" ? (
+          <div className="w-full max-w-full overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+            <table className="w-full min-w-[700px] text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                  <th className="p-2.5 w-8">
+                    <input
+                      type="checkbox"
+                      checked={
+                        archivedRecordings.length > 0 &&
+                        archivedRecordings.every((r) => selectedArchiveIds.has(r.id))
+                      }
+                      onChange={() => {
+                        const allSelected = archivedRecordings.every((r) =>
+                          selectedArchiveIds.has(r.id)
+                        );
+                        const next = new Set(selectedArchiveIds);
+                        if (allSelected) {
+                          archivedRecordings.forEach((r) => next.delete(r.id));
+                        } else {
+                          archivedRecordings.forEach((r) => next.add(r.id));
+                        }
+                        setSelectedArchiveIds(next);
+                      }}
+                      className="rounded accent-rose-600 cursor-pointer"
+                      title="Select All"
+                    />
+                  </th>
+                  <th className="p-2.5">Preview</th>
+                  <th className="p-2.5">Title & Course</th>
+                  <th className="p-2.5">College</th>
+                  <th className="p-2.5">Date / Expiry</th>
+                  <th className="p-2.5">Size / Duration</th>
+                  <th className="p-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {archivedRecordings.map((rec) => {
+                  const checked = selectedArchiveIds.has(rec.id);
+                  return (
+                    <tr key={rec.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="p-2.5">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const next = new Set(selectedArchiveIds);
+                            if (checked) next.delete(rec.id);
+                            else next.add(rec.id);
+                            setSelectedArchiveIds(next);
+                          }}
+                          className="rounded accent-rose-600 cursor-pointer"
+                        />
+                      </td>
+                      <td className="p-2.5">
+                        <button
+                          type="button"
+                          onClick={() => rec.streamUrl && setPlayingRecording(rec)}
+                          className="relative w-20 h-12 rounded-lg overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center group"
+                          title={rec.streamUrl ? "Play Recording" : "No stream available"}
+                        >
+                          <Play className="w-4 h-4 text-indigo-300 group-hover:text-white group-hover:scale-110 transition" />
+                        </button>
+                      </td>
+                      <td className="p-2.5 max-w-xs">
+                        <div className="font-bold text-slate-900 dark:text-white truncate">{rec.title}</div>
+                        <div className="text-[11px] text-indigo-600 dark:text-indigo-400 truncate">{rec.courseName}</div>
+                      </td>
+                      <td className="p-2.5 text-slate-700 dark:text-slate-300 font-medium">{rec.college.name}</td>
+                      <td className="p-2.5 text-slate-500 whitespace-nowrap">
+                        <div>{rec.publishedAt ? new Date(rec.publishedAt).toLocaleDateString() : "-"}</div>
+                        <div className="text-[10px]">
+                          {rec.expiresAt ? `Exp: ${new Date(rec.expiresAt).toLocaleDateString()}` : "No Expiry"}
+                        </div>
+                      </td>
+                      <td className="p-2.5 whitespace-nowrap">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">{formatBytes(rec.sizeBytes)}</span>
+                        <div className="text-[10px] text-slate-500">{Math.round(rec.durationSeconds / 60)} min</div>
+                      </td>
+                      <td className="p-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          {rec.streamUrl && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setPlayingRecording(rec)}
+                                className="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100"
+                                title="Play Recording"
+                              >
+                                <Play className="w-3.5 h-3.5" />
+                              </button>
+                              <a
+                                href={rec.streamUrl}
+                                download={`${rec.bbbRecordId}.mp4`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100"
+                                title="Download MP4"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </a>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteArchived([rec.id])}
+                            disabled={isDeletingArchive}
+                            className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            title="Delete from R2 & Database"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div
+            className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${
+              libraryColumns === 2
+                ? "lg:grid-cols-2"
+                : libraryColumns === 4
+                  ? "lg:grid-cols-4"
+                  : libraryColumns === 5
+                    ? "lg:grid-cols-5"
+                    : "lg:grid-cols-3"
+            }`}
+          >
             {archivedRecordings.map((rec) => {
               const checked = selectedArchiveIds.has(rec.id);
               return (
@@ -1023,30 +1407,25 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
                       : "border-slate-200 dark:border-slate-800"
                   } bg-slate-50/50 dark:bg-slate-950/50 flex flex-col`}
                 >
-                  {/* Video Thumbnail Preview */}
-                  <div className="relative bg-slate-900 h-36 flex items-center justify-center group">
+                  {/* Instant Video Poster Card (zero-lag, no connection starvation) */}
+                  <div className="relative bg-gradient-to-br from-slate-900 via-indigo-950/90 to-slate-900 h-36 flex flex-col items-center justify-center p-3 group overflow-hidden">
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(99,102,241,0.28),transparent_60%)]" />
+                    <span className="relative z-10 mb-6 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-semibold text-indigo-200 max-w-[85%] truncate">
+                      {rec.courseName}
+                    </span>
                     {rec.streamUrl ? (
-                      <video
-                        src={`${rec.streamUrl}#t=2`}
-                        preload="metadata"
-                        muted
-                        playsInline
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <HardDrive className="w-8 h-8 text-slate-600" />
-                    )}
-                    {rec.streamUrl && (
                       <button
                         type="button"
                         onClick={() => setPlayingRecording(rec)}
-                        className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-85 group-hover:opacity-100 transition"
+                        className="absolute inset-0 z-20 flex items-center justify-center bg-black/15 group-hover:bg-black/35 transition"
                         title="Play Recording"
                       >
-                        <span className="p-3 rounded-full bg-indigo-600 text-white shadow-lg">
+                        <span className="p-3.5 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-xl shadow-indigo-500/40 group-hover:scale-110 transition">
                           <Play className="w-4 h-4" />
                         </span>
                       </button>
+                    ) : (
+                      <HardDrive className="w-8 h-8 text-slate-600" />
                     )}
                     <input
                       type="checkbox"
@@ -1057,9 +1436,9 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
                         else next.add(rec.id);
                         setSelectedArchiveIds(next);
                       }}
-                      className="absolute top-2.5 left-2.5 rounded accent-rose-600 w-4 h-4 cursor-pointer"
+                      className="relative z-30 self-start mt-auto mb-auto absolute top-2.5 left-2.5 rounded accent-rose-600 w-4 h-4 cursor-pointer"
                     />
-                    <span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <span className="relative z-10 mt-auto self-end rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white">
                       {Math.round(rec.durationSeconds / 60)} min • {formatBytes(rec.sizeBytes)}
                     </span>
                   </div>
@@ -1087,20 +1466,61 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
                             : "No Expiry"}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteArchived([rec.id])}
-                        disabled={isDeletingArchive}
-                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                        title="Delete from R2 & Database"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {rec.streamUrl && (
+                          <a
+                            href={rec.streamUrl}
+                            download={`${rec.bbbRecordId}.mp4`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                            title="Download MP4"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteArchived([rec.id])}
+                          disabled={isDeletingArchive}
+                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          title="Delete from R2 & Database"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* Pagination Bar */}
+        {libraryTotalPages > 1 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs">
+            <span className="text-slate-500">
+              Page <strong>{libraryPage}</strong> of <strong>{libraryTotalPages}</strong> ({libraryTotalCount} total)
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={libraryPage <= 1}
+                onClick={() => setLibraryPage((p) => Math.max(1, p - 1))}
+                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1 font-semibold disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={libraryPage >= libraryTotalPages}
+                onClick={() => setLibraryPage((p) => Math.min(libraryTotalPages, p + 1))}
+                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1 font-semibold disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -1115,24 +1535,37 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
             className="w-full max-w-3xl rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 text-white">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 text-white gap-3">
               <div className="min-w-0">
                 <div className="text-sm font-bold truncate">{playingRecording.title}</div>
                 <div className="text-xs text-slate-400 truncate">
                   {playingRecording.courseName} • {playingRecording.college.name}
                 </div>
               </div>
-              <button
-                onClick={() => setPlayingRecording(null)}
-                className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold"
-              >
-                Close
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={playingRecording.streamUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-bold"
+                >
+                  Open MP4
+                </a>
+                <button
+                  onClick={() => setPlayingRecording(null)}
+                  className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold"
+                >
+                  Close
+                </button>
+              </div>
             </div>
             <video
+              key={playingRecording.id}
               src={playingRecording.streamUrl}
               controls
               autoPlay
+              playsInline
+              preload="auto"
               className="w-full max-h-[70vh] bg-black"
             />
           </div>

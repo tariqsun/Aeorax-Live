@@ -11,7 +11,12 @@ export async function GET(req: NextRequest) {
     const collegeId = searchParams.get("collegeId") || "";
     const collegeSlug = searchParams.get("collegeSlug") || "";
     const search = (searchParams.get("search") || "").trim();
-    const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit") || 40)));
+    const dateFrom = searchParams.get("dateFrom") || "";
+    const dateTo = searchParams.get("dateTo") || "";
+    const sizeFilter = searchParams.get("sizeFilter") || "ALL";
+    const sort = searchParams.get("sort") || "newest";
+    const page = Math.max(1, Number(searchParams.get("page") || 1));
+    const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit") || 12)));
 
     const where: Record<string, unknown> = {};
     if (collegeId && collegeId !== "ALL") {
@@ -25,16 +30,44 @@ export async function GET(req: NextRequest) {
         { courseName: { contains: search, mode: "insensitive" } },
       ];
     }
+    if (dateFrom || dateTo) {
+      const dateCond: Record<string, Date> = {};
+      if (dateFrom) dateCond.gte = new Date(`${dateFrom}T00:00:00.000Z`);
+      if (dateTo) dateCond.lte = new Date(`${dateTo}T23:59:59.999Z`);
+      where.publishedAt = dateCond;
+    }
+    if (sizeFilter === "UNDER_50") {
+      where.sizeBytes = { lt: BigInt(50 * 1024 * 1024) };
+    } else if (sizeFilter === "OVER_50") {
+      where.sizeBytes = { gte: BigInt(50 * 1024 * 1024) };
+    } else if (sizeFilter === "OVER_150") {
+      where.sizeBytes = { gte: BigInt(150 * 1024 * 1024) };
+    }
 
-    const rows = await prisma.recording.findMany({
-      where,
-      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-      take: limit,
-      include: {
-        college: { select: { id: true, name: true, slug: true, recordingRetentionDays: true } },
-        room: { select: { id: true, name: true } },
-      },
-    });
+    const orderBy =
+      sort === "oldest"
+        ? [{ publishedAt: "asc" as const }, { createdAt: "asc" as const }]
+        : sort === "largest"
+          ? [{ sizeBytes: "desc" as const }]
+          : sort === "smallest"
+            ? [{ sizeBytes: "asc" as const }]
+            : sort === "longest"
+              ? [{ durationSeconds: "desc" as const }]
+              : [{ publishedAt: "desc" as const }, { createdAt: "desc" as const }];
+
+    const [totalCount, rows] = await Promise.all([
+      prisma.recording.count({ where }),
+      prisma.recording.findMany({
+        where,
+        orderBy,
+        skip: (page - 1) * limit,
+        take: limit,
+        include: {
+          college: { select: { id: true, name: true, slug: true, recordingRetentionDays: true } },
+          room: { select: { id: true, name: true } },
+        },
+      }),
+    ]);
 
     const recordings = await Promise.all(
       rows.map(async (r) => {
@@ -64,7 +97,14 @@ export async function GET(req: NextRequest) {
       })
     );
 
-    return NextResponse.json({ success: true, recordings });
+    return NextResponse.json({
+      success: true,
+      recordings,
+      totalCount,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(totalCount / limit)),
+    });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Failed to load recordings";
     return NextResponse.json({ success: false, error: message }, { status: 500 });
