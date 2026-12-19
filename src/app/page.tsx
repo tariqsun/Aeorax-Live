@@ -7487,7 +7487,7 @@ export default function AeoraxDashboard() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-[#0c101a]/70 backdrop-blur py-4 px-6 text-center text-xs text-slate-500 font-medium">
-        Aeorax Live Managed BigBlueButton Control Plane • BigBlueButton 4.0 / 3.0 • PostgreSQL 16 • Redis 7 • Cloudflare R2
+        Aeorax Live • Enterprise Virtual Classroom & Cloud Platform
       </footer>
     </div>
   );
