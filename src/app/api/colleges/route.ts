@@ -4,6 +4,17 @@ import crypto from "node:crypto";
 
 export const dynamic = "force-dynamic";
 
+function serializeCollege(c: {
+  recordingStorageLimitBytes: bigint;
+  [key: string]: unknown;
+}) {
+  return {
+    ...c,
+    recordingStorageLimitBytes: Number(c.recordingStorageLimitBytes),
+    storageLimitGb: Number(c.recordingStorageLimitBytes / BigInt(1024 * 1024 * 1024)),
+  };
+}
+
 /**
  * GET /api/colleges
  * Fetch all registered college tenants from database.
@@ -148,7 +159,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: "College tenant created successfully and isolated R2 storage allocated",
-      college,
+      college: serializeCollege(college),
       r2StorageInitialized: r2Initialized,
     });
   } catch (error: any) {
@@ -188,7 +199,7 @@ export async function PATCH(req: NextRequest) {
       data,
     });
 
-    return NextResponse.json({ success: true, college: updated });
+    return NextResponse.json({ success: true, college: serializeCollege(updated) });
   } catch (error: any) {
     console.error("Update college error:", error);
     return NextResponse.json(
