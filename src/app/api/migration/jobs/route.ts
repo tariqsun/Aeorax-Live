@@ -33,7 +33,13 @@ export async function GET() {
         },
       }),
       prisma.college.findMany({
-        select: { id: true, name: true, slug: true, recordingStorageLimitBytes: true },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          recordingStorageLimitBytes: true,
+          recordingRetentionDays: true,
+        },
         orderBy: { name: "asc" },
       }),
       prisma.recording.groupBy({
@@ -66,6 +72,7 @@ export async function GET() {
         recordingCount: st.recordingCount,
         totalBytes: st.totalBytes,
         limitBytes: Number(c.recordingStorageLimitBytes),
+        recordingRetentionDays: c.recordingRetentionDays,
       };
     });
 

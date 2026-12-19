@@ -178,7 +178,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
-    const { id, slug, name, plan, status, maxConcurrentRooms, maxTotalParticipants, storageLimitGb } = body;
+    const { id, slug, name, plan, status, maxConcurrentRooms, maxTotalParticipants, storageLimitGb, recordingRetentionDays } = body;
 
     if (!id && !slug) {
       return NextResponse.json({ success: false, error: "College ID or slug required." }, { status: 400 });
@@ -192,6 +192,9 @@ export async function PATCH(req: NextRequest) {
     if (maxTotalParticipants !== undefined) data.maxTotalParticipants = Number(maxTotalParticipants);
     if (storageLimitGb !== undefined) {
       data.recordingStorageLimitBytes = BigInt(storageLimitGb) * BigInt(1024 * 1024 * 1024);
+    }
+    if (recordingRetentionDays !== undefined) {
+      data.recordingRetentionDays = Math.max(0, Number(recordingRetentionDays));
     }
 
     const updated = await prisma.college.update({

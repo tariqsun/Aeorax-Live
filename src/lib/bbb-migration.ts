@@ -221,10 +221,28 @@ async function getOrCreateCourseRoom(collegeId: string, courseName: string) {
 }
 
 const activeMigrationWorkers = new Set<string>();
+const MIGRATION_CONCURRENCY = 4;
+
+async function claimNextPendingItem(jobId: string) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const candidate = await prisma.migrationItem.findFirst({
+      where: { jobId, status: "PENDING" },
+      orderBy: { startTimeMs: "desc" },
+    });
+    if (!candidate) return null;
+
+    const claimed = await prisma.migrationItem.updateMany({
+      where: { id: candidate.id, status: "PENDING" },
+      data: { status: "DOWNLOADING", errorMessage: null },
+    });
+    if (claimed.count === 1) return candidate;
+  }
+  return null;
+}
 
 /**
  * Background worker that transfers pending MigrationItems for a MigrationJob
- * into Cloudflare R2 and upserts Recording rows under the target college.
+ * into Cloudflare R2 in parallel (4 concurrent streams) and upserts Recording rows.
  */
 export function startMigrationWorker(jobId: string): void {
   if (activeMigrationWorkers.has(jobId)) return;
@@ -232,141 +250,147 @@ export function startMigrationWorker(jobId: string): void {
 
   (async () => {
     try {
-      await prisma.migrationJob.update({
+      const initialJob = await prisma.migrationJob.update({
         where: { id: jobId },
         data: { status: "RUNNING" },
+        include: { college: { select: { recordingRetentionDays: true } } },
       });
 
+      const retentionDays = initialJob.college?.recordingRetentionDays ?? 90;
       const r2Config = getR2Config();
       const r2Client = getR2Client();
 
-      while (true) {
-        const job = await prisma.migrationJob.findUnique({ where: { id: jobId } });
-        if (!job || job.status === "PAUSED") break;
+      const runWorkerLane = async () => {
+        while (true) {
+          const job = await prisma.migrationJob.findUnique({ where: { id: jobId } });
+          if (!job || job.status === "PAUSED") break;
 
-        const nextItem = await prisma.migrationItem.findFirst({
-          where: { jobId, status: "PENDING" },
-          orderBy: { startTimeMs: "desc" },
-        });
-        if (!nextItem) break;
+          const nextItem = await claimNextPendingItem(jobId);
+          if (!nextItem) break;
 
-        try {
-          await prisma.migrationItem.update({
-            where: { id: nextItem.id },
-            data: { status: "DOWNLOADING", errorMessage: null },
-          });
+          try {
+            const mp4Url = await resolveDirectMp4Url(nextItem.playbackUrl);
+            const videoRes = await fetch(mp4Url, {
+              headers: { "User-Agent": "Aeorax-Migration/1.0" },
+            });
+            if (!videoRes.ok) {
+              throw new Error(`Download failed: HTTP ${videoRes.status}`);
+            }
 
-          const mp4Url = await resolveDirectMp4Url(nextItem.playbackUrl);
-          const videoRes = await fetch(mp4Url, {
-            headers: { "User-Agent": "Aeorax-Migration/1.0" },
-          });
-          if (!videoRes.ok) {
-            throw new Error(`Download failed: HTTP ${videoRes.status}`);
+            const arrayBuf = await videoRes.arrayBuffer();
+            const buffer = Buffer.from(arrayBuf);
+            const sizeBytes = BigInt(buffer.byteLength);
+            const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
+            const r2Key = `${job.collegeSlug}/recordings/${nextItem.bbbRecordId}/video-0.mp4`;
+
+            await prisma.migrationItem.update({
+              where: { id: nextItem.id },
+              data: { status: "UPLOADING", sizeBytes, r2Key },
+            });
+
+            await r2Client.send(
+              new PutObjectCommand({
+                Bucket: r2Config.bucketName,
+                Key: r2Key,
+                Body: buffer,
+                ContentType: "video/mp4",
+              })
+            );
+
+            const room = await getOrCreateCourseRoom(
+              job.collegeId,
+              nextItem.courseName || "General Classes"
+            );
+            const publishedAt =
+              nextItem.startTimeMs > BigInt(0)
+                ? new Date(Number(nextItem.startTimeMs))
+                : new Date();
+            const expiresAt =
+              retentionDays > 0
+                ? new Date(publishedAt.getTime() + retentionDays * 86400_000)
+                : null;
+
+            await prisma.recording.upsert({
+              where: { bbbRecordId: nextItem.bbbRecordId },
+              create: {
+                collegeId: job.collegeId,
+                roomId: room.id,
+                bbbRecordId: nextItem.bbbRecordId,
+                title: nextItem.title,
+                durationSeconds: nextItem.durationSeconds,
+                sizeBytes,
+                r2Key,
+                r2Bucket: r2Config.bucketName,
+                checksumSha256: sha256,
+                courseName: nextItem.courseName,
+                originServer: nextItem.originServer,
+                participants: nextItem.participants,
+                sourceServerId: job.sourceId,
+                metadataJson: nextItem.metadataJson,
+                status: "IMPORTED",
+                publishedAt,
+                expiresAt,
+                playableUrl: `https://${r2Config.bucketName}.r2.cloudflarestorage.com/${r2Key}`,
+              },
+              update: {
+                collegeId: job.collegeId,
+                roomId: room.id,
+                title: nextItem.title,
+                durationSeconds: nextItem.durationSeconds,
+                sizeBytes,
+                r2Key,
+                r2Bucket: r2Config.bucketName,
+                checksumSha256: sha256,
+                courseName: nextItem.courseName,
+                originServer: nextItem.originServer,
+                participants: nextItem.participants,
+                sourceServerId: job.sourceId,
+                metadataJson: nextItem.metadataJson,
+                status: "IMPORTED",
+                publishedAt,
+                expiresAt,
+              },
+            });
+
+            await prisma.quotaLedger.create({
+              data: {
+                collegeId: job.collegeId,
+                eventType: "RECORDING_MIGRATED_TO_R2",
+                storageDeltaBytes: sizeBytes,
+                activeRoomsSnapshot: 0,
+                activeParticipantsSnapshot: 0,
+              },
+            });
+
+            await prisma.migrationItem.update({
+              where: { id: nextItem.id },
+              data: { status: "COMPLETED" },
+            });
+
+            await prisma.migrationJob.update({
+              where: { id: jobId },
+              data: {
+                completedCount: { increment: 1 },
+                transferredBytes: { increment: sizeBytes },
+              },
+            });
+          } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : "Transfer error";
+            await prisma.migrationItem.update({
+              where: { id: nextItem.id },
+              data: { status: "FAILED", errorMessage: message },
+            });
+            await prisma.migrationJob.update({
+              where: { id: jobId },
+              data: { failedCount: { increment: 1 } },
+            });
           }
-
-          const arrayBuf = await videoRes.arrayBuffer();
-          const buffer = Buffer.from(arrayBuf);
-          const sizeBytes = BigInt(buffer.byteLength);
-          const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
-          const r2Key = `${job.collegeSlug}/recordings/${nextItem.bbbRecordId}/video-0.mp4`;
-
-          await prisma.migrationItem.update({
-            where: { id: nextItem.id },
-            data: { status: "UPLOADING", sizeBytes, r2Key },
-          });
-
-          await r2Client.send(
-            new PutObjectCommand({
-              Bucket: r2Config.bucketName,
-              Key: r2Key,
-              Body: buffer,
-              ContentType: "video/mp4",
-            })
-          );
-
-          const room = await getOrCreateCourseRoom(
-            job.collegeId,
-            nextItem.courseName || "General Classes"
-          );
-          const publishedAt =
-            nextItem.startTimeMs > BigInt(0)
-              ? new Date(Number(nextItem.startTimeMs))
-              : new Date();
-
-          await prisma.recording.upsert({
-            where: { bbbRecordId: nextItem.bbbRecordId },
-            create: {
-              collegeId: job.collegeId,
-              roomId: room.id,
-              bbbRecordId: nextItem.bbbRecordId,
-              title: nextItem.title,
-              durationSeconds: nextItem.durationSeconds,
-              sizeBytes,
-              r2Key,
-              r2Bucket: r2Config.bucketName,
-              checksumSha256: sha256,
-              courseName: nextItem.courseName,
-              originServer: nextItem.originServer,
-              participants: nextItem.participants,
-              sourceServerId: job.sourceId,
-              metadataJson: nextItem.metadataJson,
-              status: "IMPORTED",
-              publishedAt,
-              playableUrl: `https://${r2Config.bucketName}.r2.cloudflarestorage.com/${r2Key}`,
-            },
-            update: {
-              collegeId: job.collegeId,
-              roomId: room.id,
-              title: nextItem.title,
-              durationSeconds: nextItem.durationSeconds,
-              sizeBytes,
-              r2Key,
-              r2Bucket: r2Config.bucketName,
-              checksumSha256: sha256,
-              courseName: nextItem.courseName,
-              originServer: nextItem.originServer,
-              participants: nextItem.participants,
-              sourceServerId: job.sourceId,
-              metadataJson: nextItem.metadataJson,
-              status: "IMPORTED",
-              publishedAt,
-            },
-          });
-
-          await prisma.quotaLedger.create({
-            data: {
-              collegeId: job.collegeId,
-              eventType: "RECORDING_MIGRATED_TO_R2",
-              storageDeltaBytes: sizeBytes,
-              activeRoomsSnapshot: 0,
-              activeParticipantsSnapshot: 0,
-            },
-          });
-
-          await prisma.migrationItem.update({
-            where: { id: nextItem.id },
-            data: { status: "COMPLETED" },
-          });
-
-          await prisma.migrationJob.update({
-            where: { id: jobId },
-            data: {
-              completedCount: { increment: 1 },
-              transferredBytes: { increment: sizeBytes },
-            },
-          });
-        } catch (err: unknown) {
-          const message = err instanceof Error ? err.message : "Transfer error";
-          await prisma.migrationItem.update({
-            where: { id: nextItem.id },
-            data: { status: "FAILED", errorMessage: message },
-          });
-          await prisma.migrationJob.update({
-            where: { id: jobId },
-            data: { failedCount: { increment: 1 } },
-          });
         }
-      }
+      };
+
+      await Promise.all(
+        Array.from({ length: MIGRATION_CONCURRENCY }, () => runWorkerLane())
+      );
 
       const finalJob = await prisma.migrationJob.findUnique({ where: { id: jobId } });
       if (finalJob && finalJob.status === "RUNNING") {

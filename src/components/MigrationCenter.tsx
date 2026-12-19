@@ -101,6 +101,22 @@ interface PerCollegeStorage {
   recordingCount: number;
   totalBytes: number;
   limitBytes: number;
+  recordingRetentionDays: number;
+}
+
+interface ArchivedRecording {
+  id: string;
+  bbbRecordId: string;
+  title: string;
+  courseName: string;
+  originServer: string | null;
+  durationSeconds: number;
+  sizeBytes: number;
+  r2Key: string | null;
+  publishedAt: string | null;
+  expiresAt: string | null;
+  college: { id: string; name: string; slug: string; recordingRetentionDays: number };
+  streamUrl: string | null;
 }
 
 function formatBytes(bytes: number): string {
@@ -132,6 +148,13 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
   const [totalR2Bytes, setTotalR2Bytes] = useState(0);
   const [totalR2Recordings, setTotalR2Recordings] = useState(0);
   const [perCollegeStorage, setPerCollegeStorage] = useState<PerCollegeStorage[]>([]);
+
+  const [archivedRecordings, setArchivedRecordings] = useState<ArchivedRecording[]>([]);
+  const [libraryCollegeFilter, setLibraryCollegeFilter] = useState<string>("ALL");
+  const [librarySearch, setLibrarySearch] = useState<string>("");
+  const [selectedArchiveIds, setSelectedArchiveIds] = useState<Set<string>>(new Set());
+  const [isDeletingArchive, setIsDeletingArchive] = useState(false);
+  const [playingRecording, setPlayingRecording] = useState<ArchivedRecording | null>(null);
 
   useEffect(() => {
     if (!targetCollegeId && colleges.length > 0) {
@@ -166,10 +189,29 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
     }
   }, []);
 
+  const loadArchivedRecordings = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({ limit: "36" });
+      if (libraryCollegeFilter !== "ALL") params.set("collegeId", libraryCollegeFilter);
+      if (librarySearch.trim()) params.set("search", librarySearch.trim());
+      const res = await fetch(`/api/recordings?${params.toString()}`, { cache: "no-store" });
+      const data = await res.json();
+      if (data.success) {
+        setArchivedRecordings(data.recordings || []);
+      }
+    } catch {
+      // ignore transient error
+    }
+  }, [libraryCollegeFilter, librarySearch]);
+
   useEffect(() => {
     loadSources();
     loadJobsAndAnalytics();
   }, [loadSources, loadJobsAndAnalytics]);
+
+  useEffect(() => {
+    loadArchivedRecordings();
+  }, [loadArchivedRecordings]);
 
   // Poll live progress while any job is running or pending
   useEffect(() => {
@@ -333,6 +375,45 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
     await loadJobsAndAnalytics();
   };
 
+  const handleRetentionChange = async (collegeId: string, days: number) => {
+    await fetch("/api/colleges", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: collegeId, recordingRetentionDays: days }),
+    });
+    await loadJobsAndAnalytics();
+  };
+
+  const handleDeleteArchived = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    setIsDeletingArchive(true);
+    try {
+      await fetch("/api/recordings", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      setSelectedArchiveIds(new Set());
+      await Promise.all([loadArchivedRecordings(), loadJobsAndAnalytics()]);
+    } finally {
+      setIsDeletingArchive(false);
+    }
+  };
+
+  const handlePruneExpired = async () => {
+    setIsDeletingArchive(true);
+    try {
+      await fetch("/api/recordings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "prune-expired" }),
+      });
+      await Promise.all([loadArchivedRecordings(), loadJobsAndAnalytics()]);
+    } finally {
+      setIsDeletingArchive(false);
+    }
+  };
+
   return (
     <div className="min-w-0 w-full space-y-6">
       {/* Hero Banner */}
@@ -447,8 +528,25 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <div className="mt-1.5 text-[10px] font-medium text-slate-500">
-                  Limit: {formatBytes(c.limitBytes)} ({pct.toFixed(1)}%)
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-medium text-slate-500">
+                  <span>
+                    Limit: {formatBytes(c.limitBytes)} ({pct.toFixed(1)}%)
+                  </span>
+                </div>
+                <div className="mt-2 pt-2 border-t border-indigo-100/80 dark:border-indigo-900/40 flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-semibold text-slate-500">Retention:</span>
+                  <select
+                    value={c.recordingRetentionDays ?? 90}
+                    onChange={(e) => handleRetentionChange(c.collegeId, Number(e.target.value))}
+                    className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300"
+                  >
+                    <option value={30}>30 Days</option>
+                    <option value={60}>60 Days</option>
+                    <option value={90}>90 Days</option>
+                    <option value={180}>180 Days</option>
+                    <option value={365}>365 Days</option>
+                    <option value={0}>Unlimited</option>
+                  </select>
                 </div>
               </div>
             );
@@ -848,6 +946,198 @@ export default function MigrationCenter({ colleges }: { colleges: CollegeOption[
           </div>
         )}
       </div>
+
+      {/* 5. Archived R2 Recordings Library (Thumbnails + Keep / Delete) */}
+      <div className="glass-card rounded-2xl border border-indigo-200/70 dark:border-indigo-900/40 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <span className="p-1.5 rounded-lg bg-gradient-to-tr from-blue-600 to-purple-600 text-white shadow-xs">
+                <Play className="w-4 h-4" />
+              </span>
+              R2 Recordings Library & Thumbnails ({archivedRecordings.length})
+            </h3>
+            <p className="text-xs text-slate-500">
+              Preview video thumbnails, play recordings from R2, or delete unwanted videos to free storage.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handlePruneExpired}
+              disabled={isDeletingArchive}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-100 disabled:opacity-50"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Prune Expired
+            </button>
+            {selectedArchiveIds.size > 0 && (
+              <button
+                onClick={() => handleDeleteArchived(Array.from(selectedArchiveIds))}
+                disabled={isDeletingArchive}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete Selected ({selectedArchiveIds.size})
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <select
+            value={libraryCollegeFilter}
+            onChange={(e) => setLibraryCollegeFilter(e.target.value)}
+            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 px-3 py-2 text-xs"
+          >
+            <option value="ALL">All Colleges</option>
+            {colleges.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <div className="relative md:col-span-2">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              placeholder="Search R2 recordings by title or course..."
+              value={librarySearch}
+              onChange={(e) => setLibrarySearch(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 pl-8 pr-3 py-2 text-xs"
+            />
+          </div>
+        </div>
+
+        {archivedRecordings.length === 0 ? (
+          <p className="text-xs text-slate-500">No archived R2 recordings found for this filter.</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {archivedRecordings.map((rec) => {
+              const checked = selectedArchiveIds.has(rec.id);
+              return (
+                <div
+                  key={rec.id}
+                  className={`rounded-xl border overflow-hidden transition ${
+                    checked
+                      ? "border-rose-400 ring-2 ring-rose-500/20"
+                      : "border-slate-200 dark:border-slate-800"
+                  } bg-slate-50/50 dark:bg-slate-950/50 flex flex-col`}
+                >
+                  {/* Video Thumbnail Preview */}
+                  <div className="relative bg-slate-900 h-36 flex items-center justify-center group">
+                    {rec.streamUrl ? (
+                      <video
+                        src={`${rec.streamUrl}#t=2`}
+                        preload="metadata"
+                        muted
+                        playsInline
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <HardDrive className="w-8 h-8 text-slate-600" />
+                    )}
+                    {rec.streamUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPlayingRecording(rec)}
+                        className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-85 group-hover:opacity-100 transition"
+                        title="Play Recording"
+                      >
+                        <span className="p-3 rounded-full bg-indigo-600 text-white shadow-lg">
+                          <Play className="w-4 h-4" />
+                        </span>
+                      </button>
+                    )}
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => {
+                        const next = new Set(selectedArchiveIds);
+                        if (checked) next.delete(rec.id);
+                        else next.add(rec.id);
+                        setSelectedArchiveIds(next);
+                      }}
+                      className="absolute top-2.5 left-2.5 rounded accent-rose-600 w-4 h-4 cursor-pointer"
+                    />
+                    <span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white">
+                      {Math.round(rec.durationSeconds / 60)} min • {formatBytes(rec.sizeBytes)}
+                    </span>
+                  </div>
+
+                  {/* Metadata & Delete */}
+                  <div className="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="text-xs font-bold text-slate-900 dark:text-white line-clamp-1">
+                        {rec.title}
+                      </div>
+                      <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium truncate">
+                        {rec.courseName}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[10px] text-slate-500">
+                      <div>
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">
+                          {rec.college.name}
+                        </span>
+                        <div>
+                          {rec.publishedAt ? new Date(rec.publishedAt).toLocaleDateString() : "-"} •{" "}
+                          {rec.expiresAt
+                            ? `Exp: ${new Date(rec.expiresAt).toLocaleDateString()}`
+                            : "No Expiry"}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteArchived([rec.id])}
+                        disabled={isDeletingArchive}
+                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        title="Delete from R2 & Database"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Inline R2 Video Player Modal */}
+      {playingRecording && playingRecording.streamUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPlayingRecording(null)}
+        >
+          <div
+            className="w-full max-w-3xl rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 text-white">
+              <div className="min-w-0">
+                <div className="text-sm font-bold truncate">{playingRecording.title}</div>
+                <div className="text-xs text-slate-400 truncate">
+                  {playingRecording.courseName} • {playingRecording.college.name}
+                </div>
+              </div>
+              <button
+                onClick={() => setPlayingRecording(null)}
+                className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold"
+              >
+                Close
+              </button>
+            </div>
+            <video
+              src={playingRecording.streamUrl}
+              controls
+              autoPlay
+              className="w-full max-h-[70vh] bg-black"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
