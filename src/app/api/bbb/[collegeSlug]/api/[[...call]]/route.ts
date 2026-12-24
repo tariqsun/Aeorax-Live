@@ -208,8 +208,13 @@ async function handleGetRecordings(
   const stateParam = (params.get("state") || "").trim().toLowerCase();
 
   // If Moodle specifically requests only "processing" or "deleted", our R2 records are already published
+  const requestedStates = stateParam
+    ? stateParam.split(",").map((s) => s.trim()).filter(Boolean)
+    : [];
   const wantsOnlyNonPublished =
-    stateParam.length > 0 && !stateParam.split(",").map((s) => s.trim()).includes("published");
+    requestedStates.length > 0 &&
+    !requestedStates.includes("published") &&
+    !requestedStates.includes("any");
 
   const requestedRecordIds = recordIdParam
     ? recordIdParam.split(",").map((s) => s.trim()).filter(Boolean)
