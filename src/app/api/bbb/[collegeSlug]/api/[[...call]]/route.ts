@@ -11,6 +11,18 @@ const SCALELITE_BASE_URL = (
 const SCALELITE_SECRET =
   process.env.SCALELITE_SHARED_SECRET || "aeorax_scalelite_master_secret_2026";
 
+function resolveUpstreamSecret(baseUrl: string): string {
+  if (baseUrl.includes("node1.nesthost.net")) {
+    return process.env.NODE1_SHARED_SECRET || "JrenQwLngjSY7ApXWzpQvyFz36Z4oaSO7G4eJcKY";
+  }
+  if (baseUrl.includes("node2.nesthost.net")) {
+    return process.env.NODE2_SHARED_SECRET || "rxHrPQPEvbFtovVJqnQaCyGsLcyzAtMku9XBqmtIY";
+  }
+  return SCALELITE_SECRET;
+}
+
+const UPSTREAM_SIGNING_SECRET = resolveUpstreamSecret(SCALELITE_BASE_URL);
+
 function escapeXml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -91,7 +103,7 @@ function verifyChecksum(
 }
 
 function signScaleliteUrl(call: string, cleanQuery: string): string {
-  const checksum = computeDigest("sha1", call + cleanQuery + SCALELITE_SECRET);
+  const checksum = computeDigest("sha1", call + cleanQuery + UPSTREAM_SIGNING_SECRET);
   return cleanQuery
     ? `${SCALELITE_BASE_URL}/${call}?${cleanQuery}&checksum=${checksum}`
     : `${SCALELITE_BASE_URL}/${call}?checksum=${checksum}`;
@@ -362,7 +374,7 @@ async function handleBbbProxy(
     }
 
     const { cleanQuery, checksum } = stripChecksumFromQuery(req.nextUrl.search);
-    const candidateSecrets = [college.apiSecret, SCALELITE_SECRET].filter(Boolean);
+    const candidateSecrets = [college.apiSecret, SCALELITE_SECRET, UPSTREAM_SIGNING_SECRET].filter(Boolean);
 
     if (!verifyChecksum(call, cleanQuery, checksum, candidateSecrets)) {
       return bbbXmlError("checksumError", "You did not pass the checksum security check");
