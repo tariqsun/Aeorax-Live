@@ -120,6 +120,7 @@ export async function fetchExternalRecordings(
         courseName,
         contextLabel,
         originServer,
+        collegeslug: extractTag(metadataBlock, "collegeslug"),
         meetingId: extractTag(block, "meetingID"),
         startTimeMs,
         endTimeMs,
